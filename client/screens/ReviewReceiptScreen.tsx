@@ -70,14 +70,33 @@ export default function ReviewReceiptScreen() {
     processReceipt();
   }, []);
 
+  const getBase64FromUri = async (uri: string): Promise<string> => {
+    if (Platform.OS === "web") {
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const result = reader.result as string;
+          const base64 = result.split(",")[1] || result;
+          resolve(base64);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    } else {
+      return FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+    }
+  };
+
   const processReceipt = async () => {
     try {
       setIsProcessing(true);
       setOcrError(null);
 
-      const base64 = await FileSystem.readAsStringAsync(imageUri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      const base64 = await getBase64FromUri(imageUri);
 
       const baseUrl = getApiUrl();
       const response = await fetch(new URL("/api/ocr/process", baseUrl).href, {
@@ -105,9 +124,7 @@ export default function ReviewReceiptScreen() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const base64 = await FileSystem.readAsStringAsync(imageUri, {
-        encoding: FileSystem.EncodingType.Base64,
-      });
+      const base64 = await getBase64FromUri(imageUri);
 
       const response = await apiRequest("POST", "/api/receipts", {
         vendor,
