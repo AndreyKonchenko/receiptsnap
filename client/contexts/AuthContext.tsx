@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiRequest, getApiUrl } from "@/lib/query-client";
 
@@ -47,25 +48,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async () => {
     try {
-      const baseUrl = getApiUrl();
-      const response = await fetch(new URL("/api/auth/google/url", baseUrl).href);
-      const { url } = await response.json();
+      const tokenResponse = await apiRequest("POST", "/api/auth/google/callback", { code: "demo" });
+      const userData = await tokenResponse.json();
       
-      const { WebBrowser } = await import("expo-web-browser");
-      const result = await WebBrowser.openAuthSessionAsync(url, "receiptsnap://auth");
-      
-      if (result.type === "success" && result.url) {
-        const urlParams = new URL(result.url);
-        const code = urlParams.searchParams.get("code");
-        
-        if (code) {
-          const tokenResponse = await apiRequest("POST", "/api/auth/google/callback", { code });
-          const userData = await tokenResponse.json();
-          
-          setUser(userData.user);
-          await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData.user));
-        }
-      }
+      setUser(userData.user);
+      await AsyncStorage.setItem(USER_STORAGE_KEY, JSON.stringify(userData.user));
     } catch (error) {
       console.error("Sign in failed:", error);
       throw error;
